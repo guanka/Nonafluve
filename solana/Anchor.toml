@@ -1,15 +1,14 @@
 [toolchain]
-channel = "stable"
 
 [features]
 resolution = true
 skip-lint = false
 
 [programs.devnet]
-agent_registry = "Eck5KLn7jUx3PKdq55kVUgoQYUudaXHsmZPG47QeoSxM"
-escrow_vault = "FF36VC7gibvuN2ink6rGhAfdzZkybpuDD8Nw2SHuUAKT"
-reputation_ledger = "4mYBQyu5tWkvEctyAdBBHXQpg1U3CuyKsYrFpAmBNuEv"
-task_market = "AmpUE6BXxaCs3KS4cXfscQBFnJjGPt1mBN8xPQZwUMiF"
+agent_registry = "4wed3wbtFDRXHcwyeDqkkqSV3yEN9B7m7Xn9woYcbE1z"
+escrow_vault = "5HsvEqCorodWktifDFDSeFhbhPXdMa3fSskVEWkbsF3Z"
+reputation_ledger = "8gurWSt9FrK4xt72dbSXbasieaq6p1pQoRFyr9rq84Uz"
+task_market = "5QndepUF1T2Mouh2SqEKHmbtzAPKLUPYmhqofPr9SysD"
 
 [programs.mainnet]
 agent_registry = "11111111111111111111111111111111"

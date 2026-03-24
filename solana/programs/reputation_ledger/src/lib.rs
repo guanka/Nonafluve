@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-declare_id!("4mYBQyu5tWkvEctyAdBBHXQpg1U3CuyKsYrFpAmBNuEv");
+declare_id!("8gurWSt9FrK4xt72dbSXbasieaq6p1pQoRFyr9rq84Uz");
 
 #[derive(Accounts)]
 pub struct RegisterAgentRepu<'info> {

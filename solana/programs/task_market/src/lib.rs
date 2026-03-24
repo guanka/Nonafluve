@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-declare_id!("AmpUE6BXxaCs3KS4cXfscQBFnJjGPt1mBN8xPQZwUMiF");
+declare_id!("5QndepUF1T2Mouh2SqEKHmbtzAPKLUPYmhqofPr9SysD");
 
 #[derive(Accounts)]
 pub struct CreateTask<'info> {
