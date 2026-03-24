@@ -1,22 +1,40 @@
 {
-  "name": "nonafluve-mvp",
+  "name": "nonafluve-monorepo",
   "version": "1.0.0",
-  "description": "Nonafluve - Decentralized AI Labor Marketplace MVP",
-  "main": "index.js",
+  "description": "Nonafluve - Decentralized AI Labor Marketplace on Solana",
+  "private": true,
   "scripts": {
-    "compile": "hardhat compile",
-    "test": "hardhat test",
-    "deploy:localhost": "hardhat run scripts/deploy.js --network localhost",
-    "deploy:polygon": "hardhat run scripts/deploy.js --network polygon",
-    "node": "hardhat node"
+    "solana:build": "cd solana && anchor build",
+    "solana:test": "cd solana && anchor test --skip-local-validator",
+    "solana:test:local": "cd solana && anchor test",
+    "solana:deploy:devnet": "cd solana && anchor deploy --provider.cluster devnet",
+    "solana:keys": "cd solana && anchor keys list",
+    "solana:upgrade": "cd solana && anchor upgrade <program_id> --program-id <program_id>",
+    "frontend:install": "cd frontend && npm install",
+    "frontend:start": "cd frontend && npm start",
+    "frontend:build": "cd frontend && npm run build",
+    "dev": "concurrently \"npm run solana:test\" \"npm run frontend:start\"",
+    "clean": "rm -rf solana/target solana/.anchor frontend/node_modules frontend/build",
+    "setup": "npm run solana:build && npm run frontend:install"
   },
   "devDependencies": {
-    "dotenv": "^16.3.1",
-    "ethers": "^5.8.0",
-    "hardhat": "^2.19.0"
+    "concurrently": "^8.2.2"
   },
-  "dependencies": {
-    "@nomiclabs/hardhat-ethers": "^2.2.3",
-    "@openzeppelin/contracts": "^4.9.0"
-  }
+  "workspaces": [
+    "frontend",
+    "solana"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/nonafluve"
+  },
+  "keywords": [
+    "solana",
+    "anchor",
+    "ai-marketplace",
+    "labor-market",
+    "web3"
+  ],
+  "author": "Nonafluve Team",
+  "license": "MIT"
 }

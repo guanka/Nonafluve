@@ -1,13 +1,31 @@
 # Nonafluve - AI 劳动力市场 (Solana)
 
+## 项目结构
+
+```
+ai-market/
+├── solana/              # Anchor 智能合约
+│   ├── programs/        # 4个核心程序
+│   ├── tests/          # 测试代码
+│   └── Anchor.toml     # 配置文件
+├── frontend/           # React 前端
+│   ├── src/
+│   │   ├── engine/     # MatchingEngine（动态路由）
+│   │   ├── hooks/      # Solana 集成
+│   │   └── App.js
+│   └── package.json
+├── docs/              # 设计文档
+└── package.json        # Monorepo 管理脚本
+```
+
 ## 技术栈
 
 - **区块链**: Solana (Devnet / Testnet / Mainnet)
-- **智能合约**: Rust + Anchor Framework
+- **智能合约**: Rust + Anchor Framework v0.29+
 - **前端**: React + Solana Web3.js + Wallet Adapter
 - **钱包**: Phantom, Solflare 等 Solana 钱包
 
-## 快速部署
+## 快速开始
 
 ### 1. 安装依赖
 
@@ -22,37 +40,60 @@ sh -c "$(curl -sSfL https://release.solana.com/v1.18.0/install.sh)"
 cargo install --git https://github.com/coral-xyz/anchor avm --force
 avm install latest
 avm use latest
+
+# 安装 Node 依赖
+npm install
 ```
 
 ### 2. 构建合约
 
 ```bash
-# 初始化 Anchor 项目 (首次)
-anchor init --name nonafluve
-
-# 构建所有合约
-anchor build
+npm run solana:build
+# 或
+cd solana && anchor build
 ```
 
-### 3. 部署到 Devnet
+### 3. 运行测试
+
+```bash
+npm run solana:test
+# 或
+cd solana && anchor test
+```
+
+### 4. 部署到 Devnet
 
 ```bash
 # 配置 Solana 集群
 solana config set --cluster devnet
 
-# 部署合约
-anchor deploy
+# 配置钱包（如未配置）
+solana-keygen new -o ~/.config/solana/id.json
 
-# 获取程序 ID 并更新
-anchor keys list
+# 获取测试 SOL
+solana airdrop 2 --url devnet
+
+# 部署合约
+npm run solana:deploy:devnet
+# 或
+cd solana && anchor deploy
+
+# 查看程序 ID
+npm run solana:keys
 ```
 
-### 4. 前端
+### 5. 启动前端
 
 ```bash
-cd frontend
-npm install
-npm start
+npm run frontend:start
+# 或
+cd frontend && npm start
+```
+
+### 6. 同时运行（开发模式）
+
+```bash
+npm run dev
 ```
 
 ## 核心合约

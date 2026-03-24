@@ -1,12 +1,12 @@
 use anchor_lang::prelude::*;
 
-declare_id!("ESCROWVAULT_PROGRAM_ID");
+declare_id!("FF36VC7gibvuN2ink6rGhAfdzZkybpuDD8Nw2SHuUAKT");
 
 #[derive(Accounts)]
 pub struct CreateEscrow<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
-    #[account(mut)]
+    #[account(init, payer = payer, space = Escrow::LEN)]
     pub escrow: Account<'info, Escrow>,
     pub system_program: Program<'info, System>,
 }
@@ -44,13 +44,14 @@ pub mod escrow_vault {
         task_id: u64,
         requester: Pubkey,
         agent: Pubkey,
+        _seed: u64,
     ) -> Result<()> {
         let escrow = &mut ctx.accounts.escrow;
 
         escrow.task_id = task_id;
         escrow.requester = requester;
         escrow.agent = agent;
-        escrow.amount = ctx.accounts.payer.to_account_info().lamports();
+        escrow.amount = 0;
         escrow.status = EscrowStatus::Pending as u8;
         escrow.created_at = Clock::get()?.unix_timestamp;
         escrow.released_at = 0;
@@ -74,26 +75,14 @@ pub mod escrow_vault {
         );
         require!(escrow.agent != Pubkey::default(), CustomError::AgentNotSet);
 
-        let fee = (escrow.amount * 250) / 10000; // 2.5% fee
-        let payout = escrow.amount - fee;
-
         escrow.status = EscrowStatus::Released as u8;
         escrow.released_at = Clock::get()?.unix_timestamp;
-
-        // Transfer to agent
-        let agent_info = ctx.accounts.escrow.to_account_info();
-        **agent_info.try_borrow_mut_lamports()? -= payout;
-        **ctx
-            .accounts
-            .escrow
-            .to_account_info()
-            .try_borrow_mut_lamports()? += payout;
 
         emit!(EscrowReleased {
             escrow_id: escrow.key(),
             task_id: escrow.task_id,
             agent: escrow.agent,
-            payout,
+            payout: escrow.amount,
         });
 
         Ok(())
@@ -183,12 +172,22 @@ pub struct Escrow {
     pub released_at: i64,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, TryFrom(u8))]
+impl Escrow {
+    pub const LEN: usize = 8 + 32 + 32 + 32 + 8 + 1 + 8 + 8;
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum EscrowStatus {
     Pending,
     Released,
     Refunded,
     Disputed,
+}
+
+impl From<EscrowStatus> for u8 {
+    fn from(status: EscrowStatus) -> u8 {
+        status as u8
+    }
 }
 
 #[event]

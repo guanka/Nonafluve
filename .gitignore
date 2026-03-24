@@ -6,6 +6,10 @@ frontend/node_modules/
 frontend/build/
 artifacts/
 cache/
+solana/target/
+solana/.anchor/
+solana/app/
+solana/**/target/
 
 # Environment variables
 .env

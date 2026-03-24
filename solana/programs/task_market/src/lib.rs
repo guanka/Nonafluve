@@ -1,11 +1,13 @@
 use anchor_lang::prelude::*;
 
-declare_id!("TASKMARKET_PROGRAM_ID");
+declare_id!("AmpUE6BXxaCs3KS4cXfscQBFnJjGPt1mBN8xPQZwUMiF");
 
 #[derive(Accounts)]
 pub struct CreateTask<'info> {
     #[account(mut)]
     pub creator: Signer<'info>,
+    #[account(init, payer = creator, space = Task::LEN)]
+    pub task: Account<'info, Task>,
     pub system_program: Program<'info, System>,
 }
 
@@ -13,42 +15,56 @@ pub struct CreateTask<'info> {
 pub struct PlaceBid<'info> {
     #[account(mut)]
     pub agent: Signer<'info>,
+    #[account(mut)]
+    pub task: Account<'info, Task>,
 }
 
 #[derive(Accounts)]
 pub struct AssignTask<'info> {
     #[account(mut)]
     pub creator: Signer<'info>,
+    #[account(mut)]
+    pub task: Account<'info, Task>,
 }
 
 #[derive(Accounts)]
 pub struct StartTask<'info> {
     #[account(mut)]
     pub agent: Signer<'info>,
+    #[account(mut)]
+    pub task: Account<'info, Task>,
 }
 
 #[derive(Accounts)]
 pub struct SubmitTask<'info> {
     #[account(mut)]
     pub agent: Signer<'info>,
+    #[account(mut)]
+    pub task: Account<'info, Task>,
 }
 
 #[derive(Accounts)]
 pub struct CompleteTask<'info> {
     #[account(mut)]
     pub creator: Signer<'info>,
+    #[account(mut)]
+    pub task: Account<'info, Task>,
 }
 
 #[derive(Accounts)]
 pub struct CancelTask<'info> {
     #[account(mut)]
     pub creator: Signer<'info>,
+    #[account(mut)]
+    pub task: Account<'info, Task>,
 }
 
 #[derive(Accounts)]
 pub struct DisputeTask<'info> {
     #[account(mut)]
     pub requester: Signer<'info>,
+    #[account(mut)]
+    pub task: Account<'info, Task>,
 }
 
 #[program]
@@ -57,15 +73,13 @@ pub mod task_market {
 
     pub fn create_task(
         ctx: Context<CreateTask>,
+        task_id: u64,
         title: String,
         description: String,
         required_capability: String,
         budget: u64,
         deadline: i64,
     ) -> Result<()> {
-        let task = &mut ctx.accounts.task;
-        let bump = ctx.bumps.task;
-
         require!(title.len() > 0, CustomError::TitleRequired);
         require!(budget > 0, CustomError::BudgetRequired);
         require!(
@@ -73,6 +87,8 @@ pub mod task_market {
             CustomError::InvalidDeadline
         );
 
+        let task = &mut ctx.accounts.task;
+        task.task_id = task_id;
         task.creator = ctx.accounts.creator.key();
         task.title = title;
         task.description = description;
@@ -84,32 +100,26 @@ pub mod task_market {
         task.agent_bid = 0;
         task.result_hash = String::new();
         task.created_at = Clock::get()?.unix_timestamp;
-        task.bump = bump;
 
         emit!(TaskCreated {
-            task_id: task.task_id,
+            task_id,
             creator: task.creator,
-            budget: task.budget,
+            budget,
         });
 
         Ok(())
     }
 
-    pub fn place_bid(ctx: Context<PlaceBid>, task_id: u64, bid_amount: u64) -> Result<()> {
-        let bid = &mut ctx.accounts.bid;
+    pub fn place_bid(ctx: Context<PlaceBid>, bid_amount: u64) -> Result<()> {
+        let task = &mut ctx.accounts.task;
+        require!(bid_amount <= task.budget, CustomError::BidExceedsBudget);
 
-        require!(
-            bid_amount <= ctx.accounts.task.budget,
-            CustomError::BidExceedsBudget
-        );
-
-        bid.task_id = task_id;
-        bid.agent = ctx.accounts.agent.key();
-        bid.bid_amount = bid_amount;
-        bid.timestamp = Clock::get()?.unix_timestamp;
+        if task.status == TaskStatus::Open as u8 {
+            task.status = TaskStatus::Bidding as u8;
+        }
 
         emit!(BidPlaced {
-            task_id,
+            task_id: task.task_id,
             agent: ctx.accounts.agent.key(),
             bid_amount,
         });
@@ -117,9 +127,8 @@ pub mod task_market {
         Ok(())
     }
 
-    pub fn assign_task(ctx: Context<AssignTask>, task_id: u64, agent: Pubkey) -> Result<()> {
+    pub fn assign_task(ctx: Context<AssignTask>, agent: Pubkey) -> Result<()> {
         let task = &mut ctx.accounts.task;
-
         require!(
             ctx.accounts.creator.key() == task.creator,
             CustomError::NotTaskCreator
@@ -132,14 +141,16 @@ pub mod task_market {
         task.assigned_agent = agent;
         task.status = TaskStatus::Assigned as u8;
 
-        emit!(TaskAssigned { task_id, agent });
+        emit!(TaskAssigned {
+            task_id: task.task_id,
+            agent,
+        });
 
         Ok(())
     }
 
-    pub fn start_task(ctx: Context<StartTask>, task_id: u64) -> Result<()> {
+    pub fn start_task(ctx: Context<StartTask>) -> Result<()> {
         let task = &mut ctx.accounts.task;
-
         require!(
             ctx.accounts.agent.key() == task.assigned_agent,
             CustomError::NotAssignedAgent
@@ -154,9 +165,8 @@ pub mod task_market {
         Ok(())
     }
 
-    pub fn submit_task(ctx: Context<SubmitTask>, task_id: u64, result_hash: String) -> Result<()> {
+    pub fn submit_task(ctx: Context<SubmitTask>, result_hash: String) -> Result<()> {
         let task = &mut ctx.accounts.task;
-
         require!(
             ctx.accounts.agent.key() == task.assigned_agent,
             CustomError::NotAssignedAgent
@@ -171,16 +181,15 @@ pub mod task_market {
         task.status = TaskStatus::Submitted as u8;
 
         emit!(TaskSubmitted {
-            task_id,
+            task_id: task.task_id,
             result_hash: task.result_hash.clone(),
         });
 
         Ok(())
     }
 
-    pub fn complete_task(ctx: Context<CompleteTask>, task_id: u64) -> Result<()> {
+    pub fn complete_task(ctx: Context<CompleteTask>) -> Result<()> {
         let task = &mut ctx.accounts.task;
-
         require!(
             ctx.accounts.creator.key() == task.creator,
             CustomError::NotTaskCreator
@@ -193,7 +202,7 @@ pub mod task_market {
         task.status = TaskStatus::Completed as u8;
 
         emit!(TaskCompleted {
-            task_id,
+            task_id: task.task_id,
             agent: task.assigned_agent,
             payout: task.agent_bid,
         });
@@ -201,9 +210,8 @@ pub mod task_market {
         Ok(())
     }
 
-    pub fn cancel_task(ctx: Context<CancelTask>, task_id: u64) -> Result<()> {
+    pub fn cancel_task(ctx: Context<CancelTask>) -> Result<()> {
         let task = &mut ctx.accounts.task;
-
         require!(
             ctx.accounts.creator.key() == task.creator,
             CustomError::NotTaskCreator
@@ -215,14 +223,15 @@ pub mod task_market {
 
         task.status = TaskStatus::Cancelled as u8;
 
-        emit!(TaskCancelled { task_id });
+        emit!(TaskCancelled {
+            task_id: task.task_id
+        });
 
         Ok(())
     }
 
-    pub fn dispute_task(ctx: Context<DisputeTask>, task_id: u64) -> Result<()> {
+    pub fn dispute_task(ctx: Context<DisputeTask>) -> Result<()> {
         let task = &mut ctx.accounts.task;
-
         require!(
             ctx.accounts.requester.key() == task.creator
                 || ctx.accounts.requester.key() == task.assigned_agent,
@@ -235,7 +244,9 @@ pub mod task_market {
 
         task.status = TaskStatus::Disputed as u8;
 
-        emit!(TaskDisputed { task_id });
+        emit!(TaskDisputed {
+            task_id: task.task_id
+        });
 
         Ok(())
     }
@@ -255,18 +266,13 @@ pub struct Task {
     pub agent_bid: u64,
     pub result_hash: String,
     pub created_at: i64,
-    pub bump: u8,
 }
 
-#[account]
-pub struct Bid {
-    pub task_id: u64,
-    pub agent: Pubkey,
-    pub bid_amount: u64,
-    pub timestamp: i64,
+impl Task {
+    pub const LEN: usize = 8 + 32 + 4 + 200 + 4 + 200 + 4 + 50 + 8 + 1 + 32 + 8 + 4 + 200 + 8;
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, TryFrom(u8))]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum TaskStatus {
     Open,
     Bidding,
@@ -276,6 +282,12 @@ pub enum TaskStatus {
     Completed,
     Cancelled,
     Disputed,
+}
+
+impl From<TaskStatus> for u8 {
+    fn from(status: TaskStatus) -> u8 {
+        status as u8
+    }
 }
 
 #[event]

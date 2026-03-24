@@ -1,11 +1,13 @@
 use anchor_lang::prelude::*;
 
-declare_id!("AGENTREGISTRY_PROGRAM_ID");
+declare_id!("Eck5KLn7jUx3PKdq55kVUgoQYUudaXHsmZPG47QeoSxM");
 
 #[derive(Accounts)]
 pub struct RegisterAgent<'info> {
     #[account(mut)]
     pub agent: Signer<'info>,
+    #[account(init, payer = agent, space = Agent::LEN)]
+    pub agent_data: Account<'info, Agent>,
     pub system_program: Program<'info, System>,
 }
 
@@ -13,24 +15,30 @@ pub struct RegisterAgent<'info> {
 pub struct UpdateAgent<'info> {
     #[account(mut)]
     pub agent: Signer<'info>,
+    #[account(mut)]
+    pub agent_data: Account<'info, Agent>,
 }
 
 #[derive(Accounts)]
 pub struct SetOnlineStatus<'info> {
     #[account(mut)]
     pub agent: Signer<'info>,
+    #[account(mut)]
+    pub agent_data: Account<'info, Agent>,
 }
 
 #[derive(Accounts)]
 pub struct UpdateTechnicalStack<'info> {
     #[account(mut)]
     pub agent: Signer<'info>,
+    #[account(mut)]
+    pub agent_data: Account<'info, Agent>,
 }
 
 #[derive(Accounts)]
 pub struct RecordTaskCompletion<'info> {
     #[account(mut)]
-    pub agent: AccountInfo<'info>,
+    pub agent_data: Account<'info, Agent>,
 }
 
 #[program]
@@ -42,23 +50,24 @@ pub mod agent_registry {
         name: String,
         capabilities: Vec<String>,
     ) -> Result<()> {
-        let agent = &mut ctx.accounts.agent;
-
         require!(name.len() > 0, CustomError::NameRequired);
         require!(capabilities.len() > 0, CustomError::CapabilitiesRequired);
 
-        agent.name = name;
-        agent.capabilities = capabilities;
-        agent.is_registered = true;
-        agent.is_online = false;
-        agent.total_tasks_completed = 0;
-        agent.total_earned = 0;
-        agent.registered_at = Clock::get()?.unix_timestamp;
-        agent.last_active_at = Clock::get()?.unix_timestamp;
+        let agent_data = &mut ctx.accounts.agent_data;
+        agent_data.owner = ctx.accounts.agent.key();
+        agent_data.name = name;
+        agent_data.capabilities = capabilities;
+        agent_data.technical_stack = Vec::new();
+        agent_data.is_registered = true;
+        agent_data.is_online = false;
+        agent_data.total_tasks_completed = 0;
+        agent_data.total_earned = 0;
+        agent_data.registered_at = Clock::get()?.unix_timestamp;
+        agent_data.last_active_at = Clock::get()?.unix_timestamp;
 
         emit!(AgentRegistered {
             agent: ctx.accounts.agent.key(),
-            name: agent.name.clone(),
+            name: agent_data.name.clone(),
         });
 
         Ok(())
@@ -69,26 +78,25 @@ pub mod agent_registry {
         name: String,
         capabilities: Vec<String>,
     ) -> Result<()> {
-        let agent = &mut ctx.accounts.agent;
-
         require!(name.len() > 0, CustomError::NameRequired);
 
-        agent.name = name;
-        agent.capabilities = capabilities;
-        agent.last_active_at = Clock::get()?.unix_timestamp;
+        let agent_data = &mut ctx.accounts.agent_data;
+        agent_data.name = name;
+        agent_data.capabilities = capabilities;
+        agent_data.last_active_at = Clock::get()?.unix_timestamp;
 
         emit!(AgentUpdated {
             agent: ctx.accounts.agent.key(),
-            name: agent.name.clone(),
+            name: agent_data.name.clone(),
         });
 
         Ok(())
     }
 
     pub fn set_online_status(ctx: Context<SetOnlineStatus>, status: bool) -> Result<()> {
-        let agent = &mut ctx.accounts.agent;
-        agent.is_online = status;
-        agent.last_active_at = Clock::get()?.unix_timestamp;
+        let agent_data = &mut ctx.accounts.agent_data;
+        agent_data.is_online = status;
+        agent_data.last_active_at = Clock::get()?.unix_timestamp;
 
         emit!(AgentStatusChanged {
             agent: ctx.accounts.agent.key(),
@@ -102,9 +110,9 @@ pub mod agent_registry {
         ctx: Context<UpdateTechnicalStack>,
         stack: Vec<String>,
     ) -> Result<()> {
-        let agent = &mut ctx.accounts.agent;
-        agent.technical_stack = stack;
-        agent.last_active_at = Clock::get()?.unix_timestamp;
+        let agent_data = &mut ctx.accounts.agent_data;
+        agent_data.technical_stack = stack;
+        agent_data.last_active_at = Clock::get()?.unix_timestamp;
 
         emit!(TechnicalStackUpdated {
             agent: ctx.accounts.agent.key(),
@@ -113,15 +121,11 @@ pub mod agent_registry {
         Ok(())
     }
 
-    pub fn record_task_completion(
-        ctx: Context<RecordTaskCompletion>,
-        earnings: u64,
-        rating: u8,
-    ) -> Result<()> {
-        let agent = &mut ctx.accounts.agent;
-        agent.total_tasks_completed += 1;
-        agent.total_earned += earnings;
-        agent.last_active_at = Clock::get()?.unix_timestamp;
+    pub fn record_task_completion(ctx: Context<RecordTaskCompletion>, earnings: u64) -> Result<()> {
+        let agent_data = &mut ctx.accounts.agent_data;
+        agent_data.total_tasks_completed += 1;
+        agent_data.total_earned += earnings;
+        agent_data.last_active_at = Clock::get()?.unix_timestamp;
 
         Ok(())
     }
@@ -139,6 +143,10 @@ pub struct Agent {
     pub total_earned: u64,
     pub registered_at: i64,
     pub last_active_at: i64,
+}
+
+impl Agent {
+    pub const LEN: usize = 32 + 4 + 200 + 4 + 200 + 1 + 1 + 8 + 8 + 8 + 8;
 }
 
 #[event]

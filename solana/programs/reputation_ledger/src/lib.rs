@@ -1,30 +1,33 @@
 use anchor_lang::prelude::*;
 
-declare_id!("REPUTATIONLEDGER_PROGRAM_ID");
+declare_id!("4mYBQyu5tWkvEctyAdBBHXQpg1U3CuyKsYrFpAmBNuEv");
 
 #[derive(Accounts)]
-pub struct RegisterAgent<'info> {
+pub struct RegisterAgentRepu<'info> {
     #[account(mut)]
     pub agent: Signer<'info>,
+    #[account(init, payer = agent, space = Reputation::LEN, seeds = [b"reputation", agent.key().as_ref()], bump)]
+    pub reputation: Account<'info, Reputation>,
+    pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
 pub struct RecordCompletion<'info> {
     #[account(mut)]
-    pub agent: AccountInfo<'info>,
+    pub reputation: Account<'info, Reputation>,
 }
 
 #[derive(Accounts)]
 pub struct RecordPenalty<'info> {
     #[account(mut)]
-    pub agent: AccountInfo<'info>,
+    pub reputation: Account<'info, Reputation>,
 }
 
 #[program]
 pub mod reputation_ledger {
     use super::*;
 
-    pub fn register_agent(ctx: Context<RegisterAgent>) -> Result<()> {
+    pub fn register_agent(ctx: Context<RegisterAgentRepu>) -> Result<()> {
         let reputation = &mut ctx.accounts.reputation;
 
         reputation.agent = ctx.accounts.agent.key();
@@ -50,10 +53,10 @@ pub mod reputation_ledger {
 
         reputation.total_tasks_completed += 1;
 
-        let mut points_earned = 10u64; // Base points
+        let mut points_earned = 10u64;
 
         if rating >= 5 {
-            points_earned += 5; // Bonus for high rating
+            points_earned += 5;
         }
 
         reputation.total_points += points_earned;
@@ -114,6 +117,10 @@ pub struct Reputation {
     pub total_tasks_disputed: u64,
     pub average_rating: u64,
     pub rating_count: u64,
+}
+
+impl Reputation {
+    pub const LEN: usize = 32 + 8 + 8 + 8 + 8 + 8;
 }
 
 #[event]
